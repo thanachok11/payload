@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { APPOINTMENT_SEARCH_KEYS, completeAgainstSchema } from "./appointment-schema.ts";
+
+const diff = completeAgainstSchema({
+  HN: "20281/69",
+  ContextKey: "ReU",
+  ExtraField: 1,
+});
+
+assert.ok(diff.missing.includes("ClinicName"));
+assert.ok(diff.missing.includes("AppointDateTimeFrom"));
+assert.equal(diff.filled.HN, "20281/69");
+assert.equal(diff.filled.ClinicName, "");
+assert.deepEqual(diff.filled.ListOfHN, []);
+assert.equal(diff.filled.IsHNCheckFlag, false);
+assert.equal(diff.filled.getNoDaySearchSystem, true);
+assert.deepEqual(diff.extra, ["ExtraField"]);
+assert.equal(diff.filled.ExtraField, 1);
+assert.equal(Object.keys(diff.filled).length, APPOINTMENT_SEARCH_KEYS.length + 1);
+
+console.log("appointment-schema tests passed");

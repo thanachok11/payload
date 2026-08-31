@@ -33,12 +33,14 @@ function NodeRow({
   depth,
   isRoot,
   onMenu,
+  filledKeys,
 }: {
   name: string;
   value: JsonValue;
   depth: number;
   isRoot?: boolean;
   onMenu: (event: MouseEvent, value: JsonValue, isRoot: boolean) => void;
+  filledKeys?: Set<string>;
 }) {
   const isObject = value !== null && typeof value === "object";
   const [open, setOpen] = useState(depth < 2 || isRoot);
@@ -50,6 +52,7 @@ function NodeRow({
         className={cn(
           "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left font-mono text-[13px] leading-6 hover:bg-muted/70",
           isRoot && "bg-muted/40 ring-1 ring-border",
+          filledKeys?.has(name) && "bg-amber-50 dark:bg-amber-950/40",
         )}
         style={{ paddingLeft: 8 + depth * 16 }}
         onClick={() => isObject && setOpen((v) => !v)}
@@ -87,10 +90,18 @@ function NodeRow({
                   value={item}
                   depth={depth + 1}
                   onMenu={onMenu}
+                  filledKeys={filledKeys}
                 />
               ))
             : Object.entries(value).map(([key, child]) => (
-                <NodeRow key={key} name={key} value={child} depth={depth + 1} onMenu={onMenu} />
+                <NodeRow
+                  key={key}
+                  name={key}
+                  value={child}
+                  depth={depth + 1}
+                  onMenu={onMenu}
+                  filledKeys={filledKeys}
+                />
               ))}
           <div
             className="font-mono text-[13px] leading-6 text-muted-foreground"
@@ -104,7 +115,7 @@ function NodeRow({
   );
 }
 
-export function JsonTree({ value }: { value: JsonValue }) {
+export function JsonTree({ value, filledKeys }: { value: JsonValue; filledKeys?: Set<string> }) {
   const [menu, setMenu] = useState<MenuState>(null);
   const pretty = useMemo(() => JSON.stringify(value, null, 2), [value]);
 
@@ -118,6 +129,7 @@ export function JsonTree({ value }: { value: JsonValue }) {
         value={value}
         depth={0}
         isRoot
+        filledKeys={filledKeys}
         onMenu={(event, nodeValue, isRoot) => {
           setMenu({ x: event.clientX, y: event.clientY, value: nodeValue, isRoot });
         }}

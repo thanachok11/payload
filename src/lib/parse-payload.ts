@@ -115,19 +115,3 @@ export function parsePayloadInput(raw: string): ParseResult {
   throw new Error("อ่านค่าไม่สำเร็จ — ต้องเป็น JSON, fetch snippet, HAR, หรือ form body");
 }
 
-export const SAMPLE_PAYLOAD = `{
-  "orderId": "ORD-20491",
-  "customer": {
-    "id": 8821,
-    "name": "Thanachok",
-    "tier": "gold"
-  },
-  "items": [
-    { "sku": "KB-87", "qty": 1, "price": 2490 },
-    { "sku": "MS-12", "qty": 2, "price": 890 }
-  ],
-  "meta": {
-    "source": "devtools-payload",
-    "copiedAt": "2026-08-31T03:57:00Z"
-  }
-}`;

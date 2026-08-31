@@ -8,10 +8,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { JsonTree } from "@/components/json-tree";
-import { parsePayloadInput, SAMPLE_PAYLOAD } from "@/lib/parse-payload";
+import { parsePayloadInput } from "@/lib/parse-payload";
+import { SAMPLE_PARTIAL_APPOINTMENT, completeAgainstSchema } from "@/lib/appointment-schema";
 
 export function PayloadWorkbench() {
-  const [raw, setRaw] = useState(SAMPLE_PAYLOAD);
+  const [raw, setRaw] = useState(SAMPLE_PARTIAL_APPOINTMENT);
   const parsed = useMemo(() => {
     try {
       return { ok: true as const, result: parsePayloadInput(raw), error: null };
@@ -24,13 +25,20 @@ export function PayloadWorkbench() {
     }
   }, [raw]);
 
+  const completed = useMemo(() => {
+    if (!parsed.result) return null;
+    return completeAgainstSchema(parsed.result.value);
+  }, [parsed.result]);
+
+  const filledKeys = useMemo(() => new Set(completed?.missing ?? []), [completed]);
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <Card>
         <CardHeader>
           <CardTitle>วาง Payload</CardTitle>
           <CardDescription>
-            รองรับ JSON, ข้อความจาก Copy as fetch, form body, และไฟล์ HAR ที่มี request body
+            วางก้อนจาก Network ได้แม้จะขาดฟิลด์ว่าง — ระบบเติม param ตาม schema นัดหมายให้ครบก่อนคัดลอก
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -38,12 +46,12 @@ export function PayloadWorkbench() {
             value={raw}
             onChange={(event) => setRaw(event.target.value)}
             className="min-h-72 font-mono text-xs"
-            placeholder='{"userId": 1}'
+            placeholder='{"HN":"","ContextKey":"ReU"}'
             aria-label="Request payload"
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setRaw(SAMPLE_PAYLOAD)}>
-              ใส่ตัวอย่าง
+            <Button type="button" variant="outline" onClick={() => setRaw(SAMPLE_PARTIAL_APPOINTMENT)}>
+              ตัวอย่างที่ขาดฟิลด์
             </Button>
             <Button type="button" variant="outline" onClick={() => setRaw("")}>
               ล้าง
@@ -74,38 +82,47 @@ export function PayloadWorkbench() {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle>Tree view ที่คลิกขวาที่ root ได้</CardTitle>
+            <CardTitle>ก้อนเต็มหลังเติม param</CardTitle>
             <CardDescription>
-              Chrome เวอร์ชันใหม่ทำให้ {"{…}"} เป็นแค่ container ไม่มีเมนู Copy object — ที่นี่ใส่ event ไว้ที่ root แล้ว
+              แถวสีเหลืองคือฟิลด์ที่ต้นทางไม่มี Chrome มักไม่ส่ง string ว่าง / array ว่าง / false มาด้วย
             </CardDescription>
           </div>
-          {parsed.result ? (
-            <Badge variant="secondary">{parsed.result.label}</Badge>
+          {completed ? (
+            <Badge variant={completed.missing.length ? "secondary" : "outline"}>
+              ขาด {completed.missing.length} ฟิลด์
+            </Badge>
           ) : (
             <Badge variant="outline">รอข้อมูล</Badge>
           )}
         </CardHeader>
         <CardContent className="space-y-3">
-          {parsed.result ? (
+          {completed ? (
             <>
-              <JsonTree value={parsed.result.value} />
+              {completed.missing.length > 0 ? (
+                <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs leading-6 text-muted-foreground">
+                  เติมแล้ว: {completed.missing.join(", ")}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">ครบตาม schema นัดหมายแล้ว</p>
+              )}
+              <JsonTree value={completed.filled} filledKeys={filledKeys} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   onClick={() =>
                     void navigator.clipboard
-                      .writeText(JSON.stringify(parsed.result.value, null, 2))
-                      .then(() => toast.success("คัดลอกทั้งก้อนแล้ว"))
+                      .writeText(JSON.stringify(completed.filled, null, 2))
+                      .then(() => toast.success("คัดลอกก้อนที่เติมครบแล้ว"))
                   }
                 >
-                  Copy object
+                  Copy object ครบฟิลด์
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() =>
                     void navigator.clipboard
-                      .writeText(JSON.stringify(parsed.result.value))
+                      .writeText(JSON.stringify(completed.filled))
                       .then(() => toast.success("คัดลอกแบบบรรทัดเดียวแล้ว"))
                   }
                 >
@@ -126,28 +143,36 @@ export function PayloadWorkbench() {
 
 export function ChromeNotes() {
   return (
-    <Tabs defaultValue="why">
+    <Tabs defaultValue="missing">
       <TabsList className="mb-4">
-        <TabsTrigger value="why">ทำไมเมนูหาย</TabsTrigger>
+        <TabsTrigger value="missing">ทำไมขาด param</TabsTrigger>
+        <TabsTrigger value="why">เมนู Copy object</TabsTrigger>
         <TabsTrigger value="workaround">ทางลัดใน Chrome</TabsTrigger>
       </TabsList>
+      <TabsContent value="missing" className="space-y-3 text-sm leading-7 text-muted-foreground">
+        <p>
+          ก้อนที่เห็นใน Network มักเหลือแค่ฟิลด์ที่มีค่า เช่น HN, ช่วงวันที่, ContextKey
+          ฝั่ง API นัดหมายยังคาดหวังฟิลด์ว่างทั้งก้อน เช่น ClinicName, ListOfHN, IsHNCheckFlag
+        </p>
+        <p>
+          Tree view ของ DevTools ไม่แสดงหรือไม่คัดลอก property ที่เป็น string ว่าง, array ว่าง, หรือ false
+          พอปก Copy จึงได้ object ไม่ครบ แล้วยิงค้นหาแล้วเงื่อนไขหาย
+        </p>
+        <p>
+          วางก้อนที่ขาดมาที่นี่ ระบบเติมฟิลด์ตาม schema นัดหมายโดยไม่ทับค่าที่มีอยู่ แล้วคัดลอกทั้งก้อนได้
+        </p>
+      </TabsContent>
       <TabsContent value="why" className="space-y-3 text-sm leading-7 text-muted-foreground">
         <p>
-          เมนู Copy object ที่เคยกดได้บนก้อน Request Body ทั้งก้อนหายไปหลัง Chrome ปรับ UI ของแท็บ Network ไม่ใช่เพราะ payload เสีย
+          เมนู Copy object ที่เคยกดได้บนก้อน Request Body ทั้งก้อนหายไปหลัง Chrome ปรับ UI ของแท็บ Network
         </p>
         <p>
-          แท็บ Payload ถูกแยกออกจาก Headers ในเวอร์ชันเก่า Query Parameters กับ body อยู่ใน Headers เดียวกัน และ parser มอง Request Body เป็น object ก้อนเดียว จึงมี context menu ที่ตัวแม่สุดได้
-        </p>
-        <p>
-          Tree view ตัวใหม่เน้นความเร็วในการเรนเดอร์ โดยให้ root {"{…}"} เป็น container แสดงผลอย่างเดียว จึงไม่ได้ใส่ event listener สำหรับคลิกขวาไว้เหมือน property ข้างใน
+          แท็บ Payload ถูกแยกออกจาก Headers และ Tree view ตัวใหม่ให้ root เป็น container แสดงผลอย่างเดียว
         </p>
       </TabsContent>
       <TabsContent value="workaround" className="space-y-3 text-sm leading-7 text-muted-foreground">
         <p>
-          ถ้ายังอยู่ใน DevTools: คลิกขวาที่ชื่อ request ในแถบซ้าย แล้วเลือก Copy → Copy request value หรือ Copy as fetch จากนั้นวางในเครื่องมือนี้เพื่อ Copy object ทั้งก้อนโดยไม่ต้องลากคลุม View source
-        </p>
-        <p>
-          หรือวาง JSON จาก View source ที่นี่ แล้วคลิกขวาที่แถว root สีเน้น — เมนู Copy object อยู่ที่ตัวแม่เหมือน parser เก่า
+          ใน DevTools: คลิกขวาชื่อ request ด้านซ้าย เลือก Copy → Copy request value หรือ Copy as fetch แล้วนำมาวางที่นี่
         </p>
       </TabsContent>
     </Tabs>

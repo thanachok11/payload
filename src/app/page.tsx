@@ -9,8 +9,7 @@ export default function Home() {
           Copy object ทั้งก้อน ที่ root ของ Payload
         </h1>
         <p className="max-w-2xl text-muted-foreground">
-          DevTools เวอร์ชันใหม่ไม่เปิดเมนูคลิกขวาที่ {"{…}"} ด้านบนสุดของ Request Body อีกแล้ว
-          วาง payload ที่นี่แล้วคลิกขวาที่ root ได้เหมือนเดิม
+          ก้อนจาก Network มักเหลือแค่ฟิลด์ที่มีค่า วางมาที่นี่แล้วเติม param ว่างของค้นหานัดให้ครบก่อน Copy
         </p>
       </header>
       <ChromeNotes />
