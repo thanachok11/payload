@@ -17,9 +17,6 @@ const SAMPLE = `{
     ]
 }`;
 
-const DEFAULT_URL =
-  "http://localhost:8080/Web-Services/ProductRESTService.svc/MobileGetSwitchStore";
-
 function prettyResponse(raw: string): string {
   try {
     return JSON.stringify(JSON.parse(raw), null, 4);
@@ -30,7 +27,7 @@ function prettyResponse(raw: string): string {
 
 export function PayloadWorkbench() {
   const [method, setMethod] = useState("POST");
-  const [url, setUrl] = useState(DEFAULT_URL);
+  const [url, setUrl] = useState("");
   const [raw, setRaw] = useState(SAMPLE);
   const [sending, setSending] = useState(false);
   const [response, setResponse] = useState<{ status: number; statusText: string; body: string } | null>(
@@ -50,6 +47,10 @@ export function PayloadWorkbench() {
   }, [raw]);
 
   async function send() {
+    if (!url.trim()) {
+      toast.error("วาง URL ก่อน");
+      return;
+    }
     if (!output.text || output.error) {
       toast.error(output.error || "วาง payload ก่อน");
       return;
@@ -106,9 +107,9 @@ export function PayloadWorkbench() {
           onChange={(event) => setUrl(event.target.value)}
           aria-label="Request URL"
           className="font-mono text-xs sm:flex-1"
-          placeholder="http://localhost:8080/..."
+          placeholder="วาง URL ที่จะยิง"
         />
-        <Button type="button" onClick={() => void send()} disabled={sending || Boolean(output.error)}>
+        <Button type="button" onClick={() => void send()} disabled={sending || Boolean(output.error) || !url.trim()}>
           {sending ? "กำลังยิง..." : "Send"}
         </Button>
       </div>
