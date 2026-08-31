@@ -1,18 +1,30 @@
 export function wrapWithParam(raw: string): string {
-  const text = raw.trim();
+  let text = raw.trim();
   if (!text) {
     throw new Error("วาง payload ก่อน");
   }
   if (/^\{\{\s*param\b/i.test(text)) {
-    return text;
+    text = text.replace(/^\{\{\s*param\b/i, "").trim();
+    if (text.endsWith("}}")) {
+      text = text.slice(0, -2).trim();
+    }
   }
 
-  let body = text;
+  let value: unknown;
   try {
-    body = JSON.stringify(JSON.parse(text), null, 2);
+    value = JSON.parse(text);
   } catch {
-    body = text;
+    throw new Error("ต้องเป็น JSON ที่ถูกต้อง");
   }
 
-  return `{{param\n${body}\n}}`;
+  const inner =
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 1 &&
+    "param" in value
+      ? (value as { param: unknown }).param
+      : value;
+
+  return JSON.stringify({ param: inner }, null, 4);
 }

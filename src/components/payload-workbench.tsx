@@ -8,9 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { wrapWithParam } from "@/lib/wrap-param";
 
 const SAMPLE = `{
-  "HN": "20281/69",
-  "ViewByUserID": "SOTIN",
-  "ContextKey": "ReU"
+    "Lactation": "0",
+    "ListOfDataOPDPrescriptRight": [],
+    "AppointmentType": "",
+    "PregnantFlag": "0"
 }`;
 
 export function PayloadWorkbench() {
@@ -60,7 +61,7 @@ export function PayloadWorkbench() {
       <Card>
         <CardHeader>
           <CardTitle>ผลลัพธ์</CardTitle>
-          <CardDescription>ห่อด้วย {`{{param}}`} อย่างเดียว</CardDescription>
+          <CardDescription>จัดเป็น JSON แบบมีคีย์ param และย่อหน้า 4 ช่อง</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {output.text ? (
