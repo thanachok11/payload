@@ -1,18 +1,14 @@
-import { ChromeNotes, PayloadWorkbench } from "@/components/payload-workbench";
+import { PayloadWorkbench } from "@/components/payload-workbench";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
-      <header className="space-y-3">
-        <p className="text-sm font-medium text-muted-foreground">Chrome DevTools · Network</p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Copy object ทั้งก้อน ที่ root ของ Payload
-        </h1>
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">วาง payload แล้ว Copy เป็น JSON</h1>
         <p className="max-w-2xl text-muted-foreground">
-          ก้อนจาก Network มักเหลือแค่ฟิลด์ที่มีค่า วางมาที่นี่แล้วเติม param ว่างของค้นหานัดให้ครบก่อน Copy
+          วางก้อนจาก Network แล้วกด Copy จะได้ JSON ครบฟิลด์นัดหมาย ที่ parse ได้ทันที
         </p>
       </header>
-      <ChromeNotes />
       <PayloadWorkbench />
     </main>
   );

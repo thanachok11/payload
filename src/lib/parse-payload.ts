@@ -71,10 +71,21 @@ function parseFormBody(text: string): JsonValue | undefined {
   }
 }
 
+export function unwrapParamBlock(raw: string): string {
+  let text = raw.trim();
+  if (/^\{\{\s*param\b/i.test(text)) {
+    text = text.replace(/^\{\{\s*param\b/i, "").trim();
+    if (text.endsWith("}}")) {
+      text = text.slice(0, -2).trim();
+    }
+  }
+  return text;
+}
+
 export function parsePayloadInput(raw: string): ParseResult {
-  const text = raw.trim();
+  const text = unwrapParamBlock(raw);
   if (!text) {
-    throw new Error("วาง JSON, Copy as fetch, หรือไฟล์ HAR ก่อน");
+    throw new Error("วาง JSON ก่อน");
   }
 
   const asJson = tryParseJson(text);

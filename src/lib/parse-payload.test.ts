@@ -5,6 +5,9 @@ const json = parsePayloadInput('{"a":1}');
 assert.equal(json.source, "json");
 assert.deepEqual(json.value, { a: 1 });
 
+const wrapped = parsePayloadInput('{{param\n{"HN":"20281/69"}\n}}');
+assert.deepEqual(wrapped.value, { HN: "20281/69" });
+
 const fetchSnippet = `fetch("https://api.example.com/orders", {
   method: "POST",
   body: JSON.stringify({"orderId":"ORD-1"})
