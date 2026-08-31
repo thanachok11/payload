@@ -135,25 +135,32 @@ export function PayloadWorkbench() {
               <Button type="button" variant="outline" onClick={() => setRaw("")}>
                 ล้าง
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={!output.text}
-                onClick={() =>
-                  void navigator.clipboard.writeText(output.text).then(() => toast.success("คัดลอก body แล้ว"))
-                }
-              >
-                Copy body
-              </Button>
             </div>
             {output.error ? (
               <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                 {output.error}
               </p>
             ) : (
-              <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-5">
-                {output.text}
-              </pre>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">หลังเติม param</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!output.text}
+                    onClick={() =>
+                      void navigator.clipboard
+                        .writeText(output.text)
+                        .then(() => toast.success("คัดลอกก้อน param แล้ว"))
+                    }
+                  >
+                    Copy param
+                  </Button>
+                </div>
+                <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-5">
+                  {output.text}
+                </pre>
+              </div>
             )}
           </CardContent>
         </Card>
