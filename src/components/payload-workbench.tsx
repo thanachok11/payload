@@ -5,18 +5,23 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { SAMPLE_PARTIAL_APPOINTMENT } from "@/lib/appointment-schema";
-import { payloadToValidJson } from "@/lib/copy-json";
+import { wrapWithParam } from "@/lib/wrap-param";
+
+const SAMPLE = `{
+  "HN": "20281/69",
+  "ViewByUserID": "SOTIN",
+  "ContextKey": "ReU"
+}`;
 
 export function PayloadWorkbench() {
-  const [raw, setRaw] = useState(SAMPLE_PARTIAL_APPOINTMENT);
+  const [raw, setRaw] = useState(SAMPLE);
   const output = useMemo(() => {
     try {
-      return { json: payloadToValidJson(raw), error: null };
+      return { text: wrapWithParam(raw), error: null };
     } catch (cause) {
       return {
-        json: "",
-        error: cause instanceof Error ? cause.message : "parse failed",
+        text: "",
+        error: cause instanceof Error ? cause.message : "wrap failed",
       };
     }
   }, [raw]);
@@ -26,18 +31,18 @@ export function PayloadWorkbench() {
       <Card>
         <CardHeader>
           <CardTitle>วาง payload</CardTitle>
-          <CardDescription>วาง JSON หรือบล็อก {`{{param ... }}`} ก็ได้</CardDescription>
+          <CardDescription>วางก้อนที่ได้มา ไม่เติมฟิลด์ให้</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <Textarea
             value={raw}
             onChange={(event) => setRaw(event.target.value)}
             className="min-h-80 font-mono text-xs"
-            placeholder='{"HN":""}'
+            placeholder="{ }"
             aria-label="Request payload"
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setRaw(SAMPLE_PARTIAL_APPOINTMENT)}>
+            <Button type="button" variant="outline" onClick={() => setRaw(SAMPLE)}>
               ตัวอย่าง
             </Button>
             <Button type="button" variant="outline" onClick={() => setRaw("")}>
@@ -54,22 +59,22 @@ export function PayloadWorkbench() {
 
       <Card>
         <CardHeader>
-          <CardTitle>JSON ที่จะคัดลอก</CardTitle>
-          <CardDescription>เติมฟิลด์นัดหมายที่ขาด แล้วจัดเป็น JSON ที่ parse ได้</CardDescription>
+          <CardTitle>ผลลัพธ์</CardTitle>
+          <CardDescription>ห่อด้วย {`{{param}}`} อย่างเดียว</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {output.json ? (
+          {output.text ? (
             <>
               <pre className="max-h-80 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-5">
-                {output.json}
+                {output.text}
               </pre>
               <Button
                 type="button"
                 onClick={() =>
-                  void navigator.clipboard.writeText(output.json).then(() => toast.success("คัดลอก JSON แล้ว"))
+                  void navigator.clipboard.writeText(output.text).then(() => toast.success("คัดลอกแล้ว"))
                 }
               >
-                Copy JSON
+                Copy
               </Button>
             </>
           ) : (
