@@ -1,14 +1,8 @@
 # payload-snap
 
-วาง payload แล้วห่อเป็น JSON คีย์ `param` จัดย่อหน้า 4 ช่อง ไม่เติมฟิลด์ให้
+วาง URL แล้วกด Send ได้เหมือน Postman ระบบห่อ body เป็น `{ "param": { ... } }` ให้ก่อนยิง
 
-```json
-{
-    "param": {
-        "Lactation": "0"
-    }
-}
-```
+รันแอปบนเครื่องเดียวกับ Web Service (เช่น `localhost:8080`) เพราะคำขอออกจากเซิร์ฟเวอร์ของแอปนี้
 
 ```bash
 npm install
