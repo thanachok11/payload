@@ -1,12 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { CollectionsPanel } from "@/components/collections-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  createCollection,
+  createRequest,
+  loadCollections,
+  saveCollections,
+  type Collection,
+} from "@/lib/collections-storage";
+import { cn, methodClass } from "@/lib/utils";
 import { wrapWithParam } from "@/lib/wrap-param";
 
 const SAMPLE = `{
@@ -34,6 +43,30 @@ export function PayloadWorkbench() {
     null,
   );
   const [sendError, setSendError] = useState<string | null>(null);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [ready, setReady] = useState(false);
+  const [saveName, setSaveName] = useState("");
+  const [saveCollectionId, setSaveCollectionId] = useState("");
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const stored = loadCollections();
+    setCollections(stored);
+    setSaveCollectionId(stored[0]?.id ?? "");
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    saveCollections(collections);
+  }, [collections, ready]);
+
+  function updateCollections(next: Collection[]) {
+    setCollections(next);
+    if (saveCollectionId && !next.some((item) => item.id === saveCollectionId)) {
+      setSaveCollectionId(next[0]?.id ?? "");
+    }
+  }
 
   const output = useMemo(() => {
     try {
@@ -87,14 +120,109 @@ export function PayloadWorkbench() {
     }
   }
 
+  function handleSave(forceNew = false) {
+    const name = saveName.trim();
+    if (!name) {
+      toast.error("ตั้งชื่อคำขอก่อนบันทึก");
+      return;
+    }
+    let targetId = saveCollectionId;
+    let next = collections;
+    if (!targetId) {
+      const folder = createCollection("My Collection");
+      next = [...collections, folder];
+      targetId = folder.id;
+      setSaveCollectionId(folder.id);
+    }
+    const existing = forceNew
+      ? undefined
+      : next.find((collection) => collection.id === targetId)?.requests.find((request) => request.id === activeRequestId);
+
+    if (existing) {
+      updateCollections(
+        next.map((collection) =>
+          collection.id === targetId
+            ? {
+                ...collection,
+                requests: collection.requests.map((request) =>
+                  request.id === existing.id
+                    ? { ...request, name, method, url, raw, updatedAt: Date.now() }
+                    : request,
+                ),
+              }
+            : collection,
+        ),
+      );
+      toast.success("อัปเดตคำขอแล้ว");
+      return;
+    }
+
+    const request = createRequest({ name, method, url, raw });
+    updateCollections(
+      next.map((collection) =>
+        collection.id === targetId
+          ? { ...collection, requests: [request, ...collection.requests] }
+          : collection,
+      ),
+    );
+    setActiveRequestId(request.id);
+    toast.success("บันทึกใน collection แล้ว");
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <CollectionsPanel
+        collections={collections}
+        activeRequestId={activeRequestId}
+        onCreateCollection={(name) => {
+          const folder = createCollection(name);
+          updateCollections([...collections, folder]);
+          setSaveCollectionId(folder.id);
+        }}
+        onRenameCollection={(id, name) => {
+          updateCollections(
+            collections.map((collection) =>
+              collection.id === id ? { ...collection, name: name.trim() || collection.name } : collection,
+            ),
+          );
+        }}
+        onDeleteCollection={(id) => {
+          updateCollections(collections.filter((collection) => collection.id !== id));
+          if (activeRequestId) {
+            const stillThere = collections
+              .filter((collection) => collection.id !== id)
+              .some((collection) => collection.requests.some((request) => request.id === activeRequestId));
+            if (!stillThere) setActiveRequestId(null);
+          }
+        }}
+        onLoadRequest={(collectionId, request) => {
+          setMethod(request.method);
+          setUrl(request.url);
+          setRaw(request.raw);
+          setActiveRequestId(request.id);
+          setSaveName(request.name);
+          setSaveCollectionId(collectionId);
+          toast.success(`โหลด “${request.name}” แล้ว`);
+        }}
+        onDeleteRequest={(collectionId, requestId) => {
+          updateCollections(
+            collections.map((collection) =>
+              collection.id === collectionId
+                ? { ...collection, requests: collection.requests.filter((request) => request.id !== requestId) }
+                : collection,
+            ),
+          );
+          if (activeRequestId === requestId) setActiveRequestId(null);
+        }}
+      />
+
+      <div className="space-y-4">
+      <div className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 sm:flex-row sm:items-center">
         <select
           aria-label="HTTP method"
           value={method}
           onChange={(event) => setMethod(event.target.value)}
-          className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
+          className={cn("h-9 rounded-lg border-0 px-2.5 text-sm font-semibold", methodClass(method))}
         >
           <option>POST</option>
           <option>GET</option>
@@ -106,12 +234,48 @@ export function PayloadWorkbench() {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           aria-label="Request URL"
-          className="font-mono text-xs sm:flex-1"
+          className="h-9 bg-muted/60 font-mono text-xs sm:flex-1"
           placeholder="วาง URL ที่จะยิง"
         />
-        <Button type="button" onClick={() => void send()} disabled={sending || Boolean(output.error) || !url.trim()}>
+        <Button
+          type="button"
+          className="h-9 px-4"
+          onClick={() => void send()}
+          disabled={sending || Boolean(output.error) || !url.trim()}
+        >
           {sending ? "กำลังยิง..." : "Send"}
         </Button>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl bg-secondary/70 p-3 ring-1 ring-foreground/8 sm:flex-row sm:items-center">
+        <Input
+          value={saveName}
+          onChange={(event) => setSaveName(event.target.value)}
+          aria-label="ชื่อคำขอที่จะบันทึก"
+          className="h-9 bg-card"
+          placeholder="ชื่อคำขอ เช่น login"
+        />
+        <select
+          aria-label="Collection ที่จะบันทึก"
+          value={saveCollectionId}
+          onChange={(event) => setSaveCollectionId(event.target.value)}
+          className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm sm:max-w-56"
+        >
+          {collections.length === 0 ? <option value="">จะสร้าง My Collection ให้</option> : null}
+          {collections.map((collection) => (
+            <option key={collection.id} value={collection.id}>
+              {collection.name}
+            </option>
+          ))}
+        </select>
+        <Button type="button" variant="secondary" className="h-9" onClick={() => handleSave()} disabled={!saveName.trim()}>
+          {activeRequestId ? "Update" : "Save"}
+        </Button>
+        {activeRequestId ? (
+          <Button type="button" variant="ghost" className="h-9" disabled={!saveName.trim()} onClick={() => handleSave(true)}>
+            Save as new
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -157,7 +321,7 @@ export function PayloadWorkbench() {
                     Copy param
                   </Button>
                 </div>
-                <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-5">
+                <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
                   {output.text}
                 </pre>
               </div>
@@ -172,7 +336,15 @@ export function PayloadWorkbench() {
               <CardDescription>ผลจาก URL ที่วาง</CardDescription>
             </div>
             {response ? (
-              <Badge variant={response.status >= 200 && response.status < 300 ? "secondary" : "outline"}>
+              <Badge
+                className={
+                  response.status >= 200 && response.status < 300
+                    ? "bg-emerald-100 text-emerald-800"
+                    : response.status >= 400
+                      ? "bg-rose-100 text-rose-800"
+                      : "bg-amber-100 text-amber-800"
+                }
+              >
                 {response.status} {response.statusText}
               </Badge>
             ) : null}
@@ -185,16 +357,17 @@ export function PayloadWorkbench() {
                 {sendError}
               </p>
             ) : response ? (
-              <pre className="max-h-[28rem] overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-5">
+              <pre className="max-h-[28rem] overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-100">
                 {prettyResponse(response.body) || "(ว่าง)"}
               </pre>
             ) : (
-              <div className="rounded-lg border border-dashed px-4 py-12 text-center text-sm text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-primary/25 bg-primary/5 px-4 py-12 text-center text-sm text-muted-foreground">
                 กด Send เพื่อยิงคำขอ
               </div>
             )}
           </CardContent>
         </Card>
+      </div>
       </div>
     </div>
   );
